@@ -1,0 +1,49 @@
+name: swa
+
+services:
+  postgres:
+    image: pgvector/pgvector:pg17
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:-swa}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-swa_local_dev}
+      POSTGRES_DB: ${POSTGRES_DB:-swa}
+    ports:
+      # Только loopback; порт 5433 не конфликтует с локально установленным Postgres.
+      - "127.0.0.1:${POSTGRES_PORT:-5433}:5432"
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+      - ./postgres/init.sql:/docker-entrypoint-initdb.d/init.sql:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER} -d $${POSTGRES_DB}"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+
+  # Запускайте с `--profile app` после генерации данных и обучения моделей.
+  app:
+    profiles: ["app"]
+    build:
+      context: ..
+      dockerfile: deploy/Dockerfile
+    environment:
+      DATABASE_URL: postgresql+asyncpg://${POSTGRES_USER:-swa}:${POSTGRES_PASSWORD:-swa_local_dev}@postgres:5432/${POSTGRES_DB:-swa}
+      # Пусто — офлайн-режим; например, http://host.docker.internal:11434/v1 для Ollama.
+      LLM_BASE_URL: ${LLM_BASE_URL:-}
+      API_KEY: ${API_KEY:-}
+      LLM_API_KEY: ${LLM_API_KEY:-not-needed}
+      LLM_MODEL: ${LLM_MODEL:-qwen2.5:1.5b}
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
+    ports:
+      - "127.0.0.1:8000:8000"
+    volumes:
+      - ../artifacts:/app/artifacts:ro
+      - ../data/knowledge_base:/app/data/knowledge_base:ro
+      - hfcache:/home/app/.cache/huggingface
+    depends_on:
+      postgres:
+        condition: service_healthy
+
+volumes:
+  pgdata:
+  hfcache:

@@ -1,0 +1,60 @@
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[project]
+name = "smart-workspace-assistant"
+version = "0.1.0"
+description = "Guardrailed LangGraph agent with hybrid RAG, custom BERT router and LoRA extraction"
+readme = "README.md"
+requires-python = ">=3.11,<3.13"
+dependencies = [
+    # API
+    "fastapi>=0.115",
+    "uvicorn[standard]>=0.32",
+    "pydantic>=2.9",
+    "pydantic-settings>=2.6",
+    "prometheus-client>=0.21",
+    # Storage and retrieval
+    "sqlalchemy[asyncio]>=2.0.36",
+    "asyncpg>=0.30",
+    "pgvector>=0.3.6",
+    "bm25s>=0.2",
+    "PyStemmer>=2.2",
+    # Local models: guardrail, embedder, reranker
+    "torch>=2.5",
+    "transformers>=4.46",
+    "safetensors>=0.4",
+    "sentence-transformers>=3.3",
+    # Agent and LLM backend
+    "langgraph>=0.2.60",
+    "openai>=1.55",
+    "numpy>=1.26",
+    "httpx>=0.27",
+    "peft>=0.14",
+]
+
+[project.optional-dependencies]
+train = ["scikit-learn>=1.5", "tqdm>=4.66"]
+eval = ["scikit-learn>=1.5", "tqdm>=4.66"]
+dev = ["pytest>=8.3", "pytest-asyncio>=0.24", "ruff>=0.8"]
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/swa"]
+
+[tool.ruff]
+line-length = 100
+target-version = "py311"
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "UP", "B", "ASYNC"]
+
+[tool.ruff.lint.per-file-ignores]
+"scripts/datagen/*" = ["E501"]  # long literal training sentences
+"eval/run_all.py" = ["ASYNC240"]  # one-off CLI, nothing else on the loop
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+pythonpath = [".", "src"]
+asyncio_mode = "auto"
+asyncio_default_fixture_loop_scope = "function"
